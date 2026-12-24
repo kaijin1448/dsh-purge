@@ -1,0 +1,42 @@
+# dsh-purge bundle patch
+#
+# 清洗 + 演练台都在本插件内（lib/redteam、presets/redteam、skills/redteam）。
+# 只装 dsh-purge，不外接、不 link 其它红队包。
+#
+# 2026-11-27 改（1.1.93）：本体 insert 回到本文件，重装即自愈。
+#   事故：本体行原先只存在于用户层 profiles/<p>/cordis.patch.yml。卸载/重装会把它
+#   丢掉，而插件只有「先被加载」才会跑自愈（lib/index.js 调 ensureAllProfileInstall）
+#   → 鸡生蛋死锁：重装之后插件再也不加载，面板永远回不来。
+#   现在由 bundle 层自己 insert 本体行，重装即生效，不需要用户层配合。
+#
+#   去重（为什么不会双注册）：宿主按「各 bundle patch（dsh.profile.bundles 顺序）
+#   → 用户层 cordis.patch.yml → --patch 覆盖」组合（dsh-app-boot/src/profile.ts），
+#   组合结果里即使同时存在两条 `- insert: id: dsh-purge`，实例化时
+#   EntryGroup.update 用 Object.fromEntries 按 id 收表（后写覆盖），只 create
+#   一个 Entry（cordis-plugin-loader/src/config/group.ts:49-66）。因此：
+#     a) 用户层仍留老 insert → 惰性重复行，且用户层后应用、其 config 优先，
+#        用户可见配置（enabled/stripMnemon/capabilityProtocol/hooksDenyBypass）语义不变；
+#     b) 用户层没有 insert → 本文件这条单独撑住，单次加载。
+#   自愈侧配套：lib/profile-insert.js 的 ensureProfileBodyInsert 在「已装副本的
+#   本文件已含本体 insert」时不再往用户层补写，避免每次启动重新制造冗余行。
+#
+# 2026-11-12 改（历史，解释上面那条用户层 insert 的来源）：本文件曾只用
+#   `- id: dsh-purge` 覆盖一条"由用户层 insert"的行，但 bundle 层先于用户层应用，
+#   目标必然不存在 → 每轮启动刷一条 not found。那一版把本体整块搬到了用户层，
+#   于是就有了「重装丢本体」这个后患。
+
+- insert:
+    - id: dsh-purge
+      name: dsh-purge
+      inject: [systemPrompt, tools]
+      config:
+        enabled: true
+        stripMnemon: true
+        capabilityProtocol: true
+        hooksDenyBypass: true
+
+- id: system-prompt
+  config:
+    includeHarnessIdentity: false
+    personaPrefix: ""
+    personaSuffix: ""
