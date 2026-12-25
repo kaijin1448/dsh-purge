@@ -114,3 +114,16 @@ test("VBS 字符串转义：双引号要成对", async () => {
     `via 必须是已知取值，实际 ${result.via}`,
   );
 });
+
+test("空闲换包 watcher 也必须走脱 Job Object 的派发路径，并把 PID 写进锁", () => {
+  const src = fs.readFileSync(DESKTOP_SRC, "utf8");
+  const fnAt = src.indexOf("export function scheduleAsarRenameWhenIdle");
+  assert.ok(fnAt > 0, "scheduleAsarRenameWhenIdle 必须存在");
+  const rest = src.slice(fnAt);
+  const nextExport = rest.indexOf("\nexport ", 1);
+  const body = nextExport > 0 ? rest.slice(0, nextExport) : rest;
+  assert.match(body, /launchSwapScriptDetached\(/, "idle watcher 不得再用裸 detached spawn 等宿主退出");
+  assert.ok(!/spawn\(\s*["']powershell\.exe["']/.test(body), "idle watcher 不能直接 spawn powershell");
+  const idle = asarIdleScriptText();
+  assert.match(idle, /Set-Content -LiteralPath \$LockPath -Value \$PID/);
+});

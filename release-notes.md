@@ -1,3 +1,21 @@
+# 1.1.94
+
+## 中文
+
+- **修复 0.3.0 桌面端解包中断后无法自愈、补丁被 `autoRevertOnMissing` 误清空**：解包目录提交与换包前新增完整性校验（`package.json`、有效 `main` 入口与 `@deepseek-ai` 同时存在），只有 `node_modules` 的 `app.dshpurge-next` 半成品不会再被提交成 `resources/app`。
+- **修复 `sealed-handoff.json` 卡在 `phase: extracting`**：`inferInterruptedHandoff()` 把 `extracting + app.asar 仍在` 识别为换包未完成，启动 settle 跳过自动回滚；`healSealedHandoff()` 仅在目录完整时提升为 `unpacked` 并继续换包，残缺目录保持原状、绝不挪走 `app.asar`。
+- **修复 `app.asar.rename-pending` 永久残留**：空闲换包 watcher 改走 `launchSwapScriptDetached()`（wscript/VBS 脱离 Electron Job Object），不再随宿主退出被连带杀掉；锁文件记录 watcher PID，进程失效会自动重派，持有判断覆盖整个安装目录。
+- **适配宿主 `0.3.0-rc.2`**：`dshTarget` 指向 `0.3.0-rc.2` 并保留 `0.2.1-rc.5` / `0.2.1-rc.2` 兼容声明。
+- **测试**：新增残缺解包拒绝提交、`extracting` 完整/半成品恢复、`extracting` 抑制自动回滚、watcher 脱离 Job Object 与 PID 写入等回归断言。
+
+## English
+
+- Fix unrecoverable interrupted extraction and false `autoRevertOnMissing` cleanup on the 0.3.0 desktop host: validate unpacked app completeness (`package.json`, valid `main` entry and `@deepseek-ai`) before committing or swapping, so partial `app.dshpurge-next` directories containing only `node_modules` are never promoted to `resources/app`.
+- Fix `sealed-handoff.json` stuck at `phase: extracting`: `inferInterruptedHandoff()` now treats `extracting` with `app.asar` still present as an unfinished handoff so startup settle skips auto-revert; `healSealedHandoff()` promotes only a complete directory to `unpacked` before continuing the swap, and never moves `app.asar` for an incomplete directory.
+- Fix stale `app.asar.rename-pending`: the idle swap watcher now dispatches via `launchSwapScriptDetached()` (wscript/VBS outside the Electron Job Object) so it survives host exit; the lock records the watcher PID and re-dispatches if it dies, while the holding check covers the whole install root.
+- Target host `0.3.0-rc.2` via `dshTarget` while retaining `0.2.1-rc.5` / `0.2.1-rc.2` compatibility declarations.
+- Tests cover partial extraction rejection, complete/incomplete `extracting` recovery, auto-revert suppression, and detached watcher dispatch/PID locking.
+
 # 1.1.93
 
 ## 中文

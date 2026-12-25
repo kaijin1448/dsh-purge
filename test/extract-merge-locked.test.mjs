@@ -179,3 +179,24 @@ test("openSealedDesktopHost：合并也失败时不残留 extracting 交接单�
     assert.equal(fs.existsSync(path.join(install.resources, "app.asar")), true);
   });
 });
+
+test("openSealedDesktopHost：解包半成品（缺 package.json / 入口）不得被提交", async () => {
+  const install = makeInstall({ withExistingApp: false });
+  // 只有 node_modules/@deepseek-ai 这一小段：模拟 0.3.0 会话内解包被杀后留下的 next 目录。
+  fs.writeFileSync(
+    path.join(install.resources, "app.asar"),
+    buildAsar({ [REL_JS]: Buffer.from(NEW_JS, "utf8") }),
+  );
+  await withEnv(install, async () => {
+    const core = await import("../lib/core.js");
+    let err = null;
+    try {
+      await core.openSealedDesktopHost({ forApply: true, ignoreRevertedMarker: true });
+    } catch (e) { err = e; }
+    assert.ok(err, "残缺解包必须抛错，不能被当成完整宿主提交");
+    assert.match(String(err.message), /不完整/);
+    assert.equal(fs.existsSync(path.join(install.resources, "app")), false, "残缺目录不得提交为 resources/app");
+    assert.equal(fs.existsSync(path.join(install.resources, "app.dshpurge-next")), false, "残缺 side 目录应清掉");
+    assert.equal(readLedger(install.home).phase || "", "", "失败不得残留 extracting 交接单");
+  });
+});

@@ -20,6 +20,8 @@ import path from "node:path";
 import {
   PHASE_SWAPPED,
   PHASE_UNPACKED,
+  PHASE_EXTRACTING,
+  markExtracting,
   markUnpacked,
   readLedger,
 } from "../lib/sealed-handoff.js";
@@ -248,5 +250,50 @@ test("没有交接单时从磁盘现状反推：asar 还在 + 目录可用 + 有
     assert.equal(status.sealed, true);
     assert.equal(status.inferred, true, "没有交接单时应走 inferred 分支");
     assert.equal(status.pending, true, "推断出的未完成态必须报 pending，否则面板又是假绿");
+  });
+});
+
+test("healSealedHandoff：extracting + 完整 appDir → 提升 unpacked 并完成换包", async () => {
+  const install = makeInstall();
+  // 完整宿主目录：package.json 的 main 指向真实入口。
+  fs.writeFileSync(path.join(install.appDir, "package.json"), JSON.stringify({ name: "dsh-desktop", main: "./out/main/index.js" }), "utf8");
+  fs.mkdirSync(path.join(install.appDir, "out", "main"), { recursive: true });
+  fs.writeFileSync(path.join(install.appDir, "out", "main", "index.js"), "// host entry\n", "utf8");
+  await withInstallEnv(install, async () => {
+    const core = await import("../lib/core.js");
+    markExtracting(install.home, { asar: install.asar, appDir: install.appDir, exe: install.exe });
+    const result = core.healSealedHandoff({ home: install.home });
+    assert.equal(result.needed, true, JSON.stringify(result));
+    assert.equal(result.renamed, true, JSON.stringify(result));
+    assert.equal(fs.existsSync(install.asar), false, "完整目录才允许挪走 asar");
+    assert.equal(readLedger(install.home).phase, PHASE_SWAPPED);
+  });
+});
+
+test("healSealedHandoff：extracting + 半成品 appDir（缺 package.json）→ 绝不换包", async () => {
+  const install = makeInstall();
+  // 默认 fixture 没有 package.json / out 入口，正是“只有 node_modules”的半成品。
+  await withInstallEnv(install, async () => {
+    const core = await import("../lib/core.js");
+    markExtracting(install.home, { asar: install.asar, appDir: install.appDir, exe: install.exe });
+    const result = core.healSealedHandoff({ home: install.home });
+    assert.equal(result.needed, true, JSON.stringify(result));
+    assert.equal(result.reason, "extraction-interrupted");
+    assert.equal(result.incomplete, true);
+    assert.notEqual(result.renamed, true);
+    assert.equal(fs.existsSync(install.asar), true, "半成品目录下 asar 必须原样保留");
+    assert.equal(readLedger(install.home).phase, PHASE_EXTRACTING);
+  });
+});
+
+test("inferInterruptedHandoff：extracting 即使目录不完整也算未完成，不许 autoRevert", async () => {
+  const install = makeInstall({ withAiBase: false });
+  await withInstallEnv(install, async () => {
+    const core = await import("../lib/core.js");
+    markExtracting(install.home, { asar: install.asar, appDir: install.appDir, exe: install.exe });
+    const locate = { execPath: install.exe, resourcesPath: install.resources, surface: "desktop" };
+    const inferred = core.inferInterruptedHandoff({ home: install.home, ...locate });
+    assert.equal(inferred.interrupted, true, JSON.stringify(inferred));
+    assert.equal(inferred.reason, "extraction-interrupted");
   });
 });
