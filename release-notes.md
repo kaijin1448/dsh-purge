@@ -1,3 +1,17 @@
+# 1.1.95
+
+## 中文
+
+- **移除红队预设发送前的环境适配门禁**：不再要求先配置本机工具路径或 Kali 环境才能使用红队模式。客户端不再挂载 `EnvAdaptSendGate`（移除「环境还没配好」弹窗、发送按钮/回车/输入框 submit 拦截与状态轮询）；服务端移除红队首步 `agent/pre-step` 的 `envAdaptStatus` 拒绝钩子，未配置本机工具也可直接发送对话。
+- **保留手动环境适配入口**：dsh-purge → 环境适配设置页与 `platformEnvAdaptStatus` / `platformEnvAdaptSkip` 接口保留，需要配置扫描/利用工具路径时仍可手动使用，只是不再作为发送前置条件；同步更新 `scripts/patch-client-dock.mjs` 防止重建时恢复门禁挂载。
+- **测试**：新增 `test/redteam-env-gate-removed.test.mjs` 回归断言，覆盖客户端门禁组件未挂载、重建脚本不含门禁挂载、服务端不再注册环境门禁 `pre-step` 钩子，以及手动环境适配接口保留。
+
+## English
+
+- **Remove the redteam preset pre-send environment-adaptation gate**: redteam mode can now be used immediately without configuring local tool paths or Kali first. The client no longer mounts `EnvAdaptSendGate` (removes the "Environment is not ready" dialog, send-button/Enter/input-submit interception, and status polling), and the server removes the first-step `agent/pre-step` `envAdaptStatus` rejection hook.
+- **Keep manual Env adapt settings available**: the Env adapt settings tab and `platformEnvAdaptStatus` / `platformEnvAdaptSkip` endpoints remain available for optional tool path setup, without gating message sends. `scripts/patch-client-dock.mjs` is updated so rebuilds do not re-add the gate mount.
+- **Tests**: add `test/redteam-env-gate-removed.test.mjs` covering the unmounted client gate, rebuild script parity, absence of the server env-gate `pre-step` hook, and preservation of the manual env-adapt API endpoints.
+
 # 1.1.94
 
 ## 中文
